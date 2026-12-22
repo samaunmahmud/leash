@@ -8,6 +8,7 @@ Spending limits for AI agents, enforced through PayPal.
 
 <p align="center">
   <a href="https://leash-6sb3.onrender.com"><img src="https://img.shields.io/badge/live_demo-leash--6sb3.onrender.com-8a1538?style=flat-square" alt="Live demo" /></a>
+  <a href="https://github.com/samaunmahmud/leash/actions/workflows/ci.yml"><img src="https://github.com/samaunmahmud/leash/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://youtu.be/KFSo6Px9NtY"><img src="https://img.shields.io/badge/demo_video-YouTube-ff0000?style=flat-square&logo=youtube&logoColor=white" alt="Demo video on YouTube" /></a>
   <img src="https://img.shields.io/badge/PayPal-Sandbox-0070e0?style=flat-square" alt="PayPal Sandbox" />
   <img src="https://img.shields.io/badge/Java_21-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21" />
@@ -233,7 +234,8 @@ cd frontend && npm test    # 36 tests
 ```
 
 The backend tests run on H2 in PostgreSQL mode and never call the real PayPal or AI APIs. With Docker running they also
-boot the app against a real Postgres (Testcontainers) and check that data survives a restart.
+boot the app against a real Postgres (Testcontainers) and check that data survives a restart. GitHub Actions runs both suites, the
+build and the Docker image on every push and pull request.
 
 ## Deploy (Render)
 
