@@ -25,6 +25,7 @@ import { dateTimeUk, STATUS_LABEL } from "../../lib/status";
 import { agentFromHash, ledgerTotals, matchesSearch, riskLevel, searchText } from "../../lib/ledgerView";
 import { OutcomePill } from "../ui/OutcomePill";
 import { ReasonDrawer } from "../ledger/ReasonDrawer";
+import { EntryReceipts } from "../ledger/EntryReceipts";
 
 // Only the modules the ledger uses (https://www.ag-grid.com/react-data-grid/modules/), not AllCommunityModule.
 ModuleRegistry.registerModules([ClientSideRowModelModule, QuickFilterModule, ExternalFilterModule, PinnedRowModule,
@@ -248,6 +249,7 @@ export function LedgerGrid({ ledger, leashes, latestId, onChanged }: {
       </div>
       {open && (
         <ReasonDrawer entry={open} agent={agents.get(open.request.agentId)} onClose={() => setOpenId(null)}>
+          <EntryReceipts entry={open} />
           <EntryActions entry={open} onChanged={onChanged} />
         </ReasonDrawer>
       )}

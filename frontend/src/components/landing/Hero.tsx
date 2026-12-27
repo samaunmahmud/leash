@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { money } from "../../lib/format";
 import { previewMandate } from "../../lib/mandatePreview";
 import { LeashGraph } from "./LeashGraph";
-import { runDemo } from "../../api";
+import { startDemo } from "../../lib/demo";
 
 const EXAMPLES = [
   "Groceries, £60 a week, supermarkets only, ask me over £25",
@@ -21,7 +21,7 @@ export function Hero({ canRun = false }: { canRun?: boolean }) {
   const run = () => {
     setRunning(true);
     setRunErr(null);
-    runDemo()
+    startDemo()
       .then(() => { window.location.hash = "#/app/ledger"; })
       .catch((e: Error) => setRunErr(e.message))
       .finally(() => setRunning(false));

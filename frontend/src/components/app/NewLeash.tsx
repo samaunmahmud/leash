@@ -4,6 +4,8 @@ import { ApiError, createLeash, parseMandate } from "../../api";
 import { previewMandate } from "../../lib/mandatePreview";
 import { minorToInput, parseMinor, splitList } from "../../lib/money";
 import { hhmm } from "../../lib/status";
+import { savedAsWritten } from "../../proof/proofs";
+import { signLeash } from "./SignRules";
 
 const EXAMPLES = [
   "Groceries, £60 a week, supermarkets only, ask me over £25. Never gift cards.",
@@ -112,7 +114,7 @@ function initialText(): string {
   return q ? new URLSearchParams(q).get("text") ?? "" : "";
 }
 
-export function NewLeash({ onCreated }: { onCreated: () => void }) {
+export function NewLeash({ onCreated }: { onCreated: (message: string) => void }) {
   const [text, setText] = useState(initialText);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [source, setSource] = useState<"ai" | "heuristic" | "offline" | null>(null);
@@ -150,10 +152,19 @@ export function NewLeash({ onCreated }: { onCreated: () => void }) {
     setBusy(true);
     setError(null);
     createLeash(draft.agentName.trim(), draft.kind, input)
-      .then(() => {
+      .then(async ({ agent, mandate }) => {
+        // Confirming the form is agreeing to the rules, so sign them now. The leash is saved either way: without a
+        // signature it works as normal, and the card offers signing again.
+        let message = `${agent.name} is on the leash, and you've signed its rules.`;
+        try {
+          if (!savedAsWritten(input, mandate)) throw new Error("Leash saved different rules from the ones you confirmed. Check the card.");
+          await signLeash(agent.id, mandate);
+        } catch (e) {
+          message = `${agent.name} is on the leash, but its rules aren't signed. ${(e as Error).message}`;
+        }
         setDraft(null);
         setText("");
-        onCreated();
+        onCreated(message);
         window.location.hash = "#/app/leashes";
       })
       .catch((e: Error) => setError(e.message))
@@ -225,7 +236,7 @@ export function NewLeash({ onCreated }: { onCreated: () => void }) {
             <Field label="Quiet until"><input type="time" value={draft.quietEnd} onChange={set("quietEnd")} /></Field>
           </div>
           <div className="card-foot">
-            <button type="submit" className="btn btn-primary" disabled={busy}>Confirm and leash it</button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>Confirm and sign</button>
             <button type="button" className="btn btn-ghost" onClick={() => setDraft(null)}>Start again</button>
           </div>
         </form>
