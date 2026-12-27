@@ -27,13 +27,15 @@ public class LeashController {
     private final LedgerService ledger;
     private final com.leash.agent.AgentKeys keys;
     private final com.leash.config.LeashProperties props;
+    private final com.leash.audit.AuditService audit;
 
     public LeashController(MandateService leashes, LedgerService ledger, com.leash.agent.AgentKeys keys,
-                           com.leash.config.LeashProperties props) {
+                           com.leash.config.LeashProperties props, com.leash.audit.AuditService audit) {
         this.leashes = leashes;
         this.ledger = ledger;
         this.keys = keys;
         this.props = props;
+        this.audit = audit;
     }
 
     /**
@@ -51,23 +53,24 @@ public class LeashController {
     public record AgentKey(String agentId, String key, String prefix, String mcpUrl) {}
 
     /** A leash plus how much of its length is used this period: what a leash card shows. */
-    /** @param keyPrefix the start of the agent's live key, or null if it has none (never the key itself) */
+    /** @param proof whether the owner signed these rules, and the newest receipt
+     *  @param keyPrefix the start of the agent's live key, or null if it has none (never the key itself) */
     public record LeashCard(com.leash.agent.Agent agent, com.leash.policy.Mandate mandate, String sourceText,
-                            LedgerService.Usage usage, String keyPrefix) {
-        static LeashCard of(Leash l, LedgerService ledger, com.leash.agent.AgentKeys keys) {
+                            LedgerService.Usage usage, String keyPrefix, com.leash.audit.AuditService.ProofStatus proof) {
+        static LeashCard of(Leash l, LedgerService ledger, com.leash.agent.AgentKeys keys, com.leash.audit.AuditService audit) {
             return new LeashCard(l.agent(), l.mandate(), l.sourceText(), ledger.usage(l.mandate()),
-                    keys.prefixFor(l.agent().id()).orElse(null));
+                    keys.prefixFor(l.agent().id()).orElse(null), audit.status(l.mandate()));
         }
     }
 
     @GetMapping
     public List<LeashCard> list() {
-        return leashes.list().stream().map(l -> LeashCard.of(l, ledger, keys)).toList();
+        return leashes.list().stream().map(l -> LeashCard.of(l, ledger, keys, audit)).toList();
     }
 
     @GetMapping("/{agentId}")
     public LeashCard get(@PathVariable String agentId) {
-        return LeashCard.of(leashes.get(agentId), ledger, keys);
+        return LeashCard.of(leashes.get(agentId), ledger, keys, audit);
     }
 
     @com.leash.auth.OwnerOnly

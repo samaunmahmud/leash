@@ -3,6 +3,7 @@ package com.leash.mandate;
 import com.leash.agent.Agent;
 import com.leash.agent.AgentRepository;
 import com.leash.api.NotFoundException;
+import com.leash.audit.AuditService;
 import com.leash.policy.Mandate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -27,12 +28,15 @@ public class MandateService {
     private final MandateRepository mandates;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final AuditService audit;
 
-    public MandateService(AgentRepository agents, MandateRepository mandates, Clock clock, ApplicationEventPublisher events) {
+    public MandateService(AgentRepository agents, MandateRepository mandates, Clock clock, ApplicationEventPublisher events,
+                          AuditService audit) {
         this.agents = agents;
         this.mandates = mandates;
         this.clock = clock;
         this.events = events;
+        this.audit = audit;
     }
 
     public List<Leash> list() {
@@ -57,6 +61,7 @@ public class MandateService {
         Agent a = new Agent(id, agentName.trim(), normaliseKind(kind), false, null, clock.instant());
         agents.insert(a);
         mandates.upsert(input.toMandate("m-" + id.substring(6), id), input.sourceText(), clock.instant());
+        audit.open(id);
         Leash leash = get(id);
         announce(leash);
         return leash;
@@ -71,6 +76,7 @@ public class MandateService {
             agents.update(agents.find(s.agentId()).orElseThrow().releashed());
         }
         mandates.upsert(s.mandate(), s.sourceText(), clock.instant());
+        audit.open(s.agentId());
     }
 
     @Transactional
@@ -100,6 +106,15 @@ public class MandateService {
         Leash leash = get(agentId);
         announce(leash);
         return leash;
+    }
+
+    /** Records the owner's signature on the rules as they stand, and tells every open dashboard. */
+    @Transactional
+    public AuditService.ProofStatus sign(String agentId, AuditService.MandateSignature signature) {
+        Leash leash = get(agentId);
+        audit.sign(leash.mandate(), signature);
+        announce(leash);
+        return audit.status(leash.mandate());
     }
 
     private static String normaliseKind(String kind) {

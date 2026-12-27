@@ -46,4 +46,10 @@ public class AppConfig {
             if (agents.count() == 0) DemoLeashes.all().forEach(leashes::seed);
         };
     }
+
+    /** Agents from before receipts existed get an empty chain, so their owner can sign without waiting for a purchase. */
+    @Bean
+    ApplicationRunner openReceiptChains(com.leash.agent.AgentRepository agents, com.leash.audit.AuditService audit) {
+        return args -> agents.findAll().forEach(a -> audit.open(a.id()));
+    }
 }

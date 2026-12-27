@@ -1,6 +1,7 @@
 package com.leash.purchase;
 
 import com.leash.api.NotFoundException;
+import com.leash.audit.AuditService;
 import com.leash.ledger.EntryStatus;
 import com.leash.ledger.LedgerEntry;
 import com.leash.ledger.LedgerRepository;
@@ -8,6 +9,7 @@ import com.leash.ledger.LedgerRepository.Tug;
 import com.leash.ledger.LedgerService;
 import com.leash.mandate.MandateService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 
@@ -22,12 +24,17 @@ public class TugService {
     private final LedgerService ledger;
     private final PaymentService payments;
     private final MandateService leashes;
+    private final AuditService audit;
+    private final TransactionTemplate tx;
 
-    public TugService(LedgerRepository repo, LedgerService ledger, PaymentService payments, MandateService leashes) {
+    public TugService(LedgerRepository repo, LedgerService ledger, PaymentService payments, MandateService leashes,
+                      AuditService audit, TransactionTemplate tx) {
         this.repo = repo;
         this.ledger = ledger;
         this.payments = payments;
         this.leashes = leashes;
+        this.audit = audit;
+        this.tx = tx;
     }
 
     public List<TugView> list(String status) {
@@ -38,29 +45,37 @@ public class TugService {
      * Approves and pays. The tug's PENDING → APPROVED switch is a single conditional UPDATE, so a double click or
      * two open tabs can't both pay. A snapped-back agent can't be paid through an old tug: re-leash it first.
      */
-    public TugView approve(String tugId) {
+    public TugView approve(String tugId, AuditService.AnswerSignature signature) {
         Tug tug = require(tugId);
         LedgerEntry entry = ledger.get(tug.entryId());
         if (leashes.get(entry.agentId()).agent().revoked()) {
             throw new IllegalStateException("This agent was snapped back. Re-leash it before approving its tugs.");
         }
-        if (!repo.resolveTug(tugId, "APPROVED", ledger.now())) {
-            throw new IllegalStateException("This tug was already answered (" + require(tugId).status() + ").");
-        }
-        LedgerEntry processing = ledger.update(entry.withStatus(EntryStatus.PROCESSING, "Approved by you.", ledger.now()));
+        LedgerEntry processing = answer(tug, "APPROVED", signature, EntryStatus.PROCESSING, "Approved by you.");
         payments.pay(processing);
         return new TugView(require(tugId), ledger.get(entry.id()));
     }
 
     /** Denies. The pending amount stops counting toward the length straight away. */
-    public TugView deny(String tugId) {
+    public TugView deny(String tugId, AuditService.AnswerSignature signature) {
         Tug tug = require(tugId);
-        if (!repo.resolveTug(tugId, "DENIED", ledger.now())) {
-            throw new IllegalStateException("This tug was already answered (" + require(tugId).status() + ").");
-        }
-        LedgerEntry entry = ledger.get(tug.entryId());
-        ledger.update(entry.withStatus(EntryStatus.DENIED, "You said no.", ledger.now()));
-        return new TugView(require(tugId), ledger.get(entry.id()));
+        LedgerEntry entry = answer(tug, "DENIED", signature, EntryStatus.DENIED, "You said no.");
+        return new TugView(require(tugId), entry);
+    }
+
+    /**
+     * The answer, its receipt and the new status, all or nothing. Kept apart from paying, so no transaction is held
+     * open while PayPal is called, and a bad signature leaves the tug waiting.
+     */
+    private LedgerEntry answer(Tug tug, String answer, AuditService.AnswerSignature signature, EntryStatus status, String detail) {
+        return tx.execute(t -> {
+            if (!repo.resolveTug(tug.id(), answer, ledger.now())) {
+                throw new IllegalStateException("This tug was already answered (" + require(tug.id()).status() + ").");
+            }
+            LedgerEntry entry = ledger.get(tug.entryId());
+            audit.answered(entry, answer, signature);
+            return ledger.update(entry.withStatus(status, detail, ledger.now()));
+        });
     }
 
     private Tug require(String id) {

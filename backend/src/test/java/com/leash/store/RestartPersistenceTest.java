@@ -54,6 +54,10 @@ abstract class RestartPersistenceTest {
                 "A novel for Sam", amount, "GBP", "Buy birthday gifts from the list", "on the list", null, null);
     }
 
+    static com.leash.purchase.PurchaseResult purchase(ConfigurableApplicationContext app, String agentId, String requestId) {
+        return app.getBean(PurchaseService.class).request(book(agentId, requestId, 1_000));
+    }
+
     @Test
     void everythingSurvivesARestart() {
         String giftAgent;
@@ -71,7 +75,7 @@ abstract class RestartPersistenceTest {
             assertThat(purchases.request(book(giftAgent, "restart-1", 2_000)).outcome()).isEqualTo(Outcome.APPROVE);
             assertThat(purchases.request(book(giftAgent, "restart-2", 5_000)).outcome()).isEqualTo(Outcome.TUG);
             assertThat(purchases.request(book(giftAgent, "restart-3", 4_500)).outcome()).isEqualTo(Outcome.TUG);
-            tugs.deny("tug-restart-3");
+            tugs.deny("tug-restart-3", null);
             leashes.snap(DemoLeashes.OFFICE_AGENT);
             entriesBefore = app.getBean(LedgerRepository.class).count();
         }
@@ -106,6 +110,13 @@ abstract class RestartPersistenceTest {
             var replay = app.getBean(PurchaseService.class).request(book(giftAgent, "restart-1", 2_000));
             assertThat(replay.replayed()).isTrue();
             assertThat(repo.count()).isEqualTo(entriesBefore);
+
+            // The receipts came back byte for byte: the chain still verifies, and the next purchase joined onto it.
+            var audit = app.getBean(com.leash.audit.AuditService.class);
+            assertThat(purchase(app, giftAgent, "restart-4").replayed()).isFalse();
+            var proof = audit.bundle(giftAgent, "Gift bot");
+            assertThat(proof.entries()).hasSizeGreaterThan(5);
+            assertThat(new com.leash.proof.ProofVerifier(app.getBean(com.leash.policy.PolicyEngine.class)).verify(proof).problems()).isEmpty();
 
             // Pending tugs still count toward the length after a restart.
             var usage = app.getBean(com.leash.ledger.LedgerService.class).usage(leashes.get(DemoLeashes.GROCERY_AGENT).mandate());

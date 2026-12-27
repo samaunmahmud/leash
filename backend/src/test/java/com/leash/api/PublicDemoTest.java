@@ -140,6 +140,21 @@ class PublicDemoTest {
     }
 
     @Test
+    void anyoneCanSignADemoLeashButNotTheOwners() {
+        String gift = ownerLeash();
+        var key = new OwnerKey();
+        String demo = "/api/leashes/agent-larder";
+        assertThat(http.post(demo + "/signature", Http.json(key.signCard(http.get(demo).json()))).status()).isEqualTo(200);
+        String own = "/api/leashes/" + gift;
+        String signed = Http.json(key.signCard(http.get(own).json()));
+        assertThat(http.post(own + "/signature", signed).status()).isEqualTo(401);
+        assertThat(http.post(own + "/signature", signed, owner()).status()).isEqualTo(200);
+        agent.reset();
+        assertThat(http.get(own).json().get("proof").get("state").asString()).isEqualTo("SIGNED");
+        assertThat(http.get(demo).json().get("proof").get("state").asString()).isEqualTo("UNSIGNED");
+    }
+
+    @Test
     void demoResetLeavesTheOwnersHistoryAlone() {
         String gift = ownerLeash();
         tugFor(gift);
