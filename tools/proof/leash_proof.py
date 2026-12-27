@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Reference implementation of Leash's proof format, written from docs/signed-mandates.md rather than from the Java or
-TypeScript code, so the three can be checked against each other.
+"""Reference implementation of Leash's proof format (docs/signed-mandates.md), written before the Java and
+TypeScript versions and sharing no code with them, so the three can be checked against each other.
 
     pip install cryptography
     python3 leash_proof.py verify leash-proof.json      # check a proof downloaded from the dashboard
