@@ -121,6 +121,18 @@ export interface LeashCard {
   usage?: Usage;
   /** Start of the agent's live key ("lk_Ab3dE9f"), null if none. The key itself is only ever shown once. */
   keyPrefix?: string | null;
+  proof?: ProofStatus;
+}
+
+/** Whether these rules were signed, and the newest receipt in the agent's chain (docs/signed-mandates.md). */
+export interface ProofStatus {
+  /** CHANGED: signed once, but the rules in force aren't the signed ones, so nothing is auto-paid. */
+  state: "UNSIGNED" | "SIGNED" | "CHANGED";
+  keyId: string | null;
+  signedAt: number | null;
+  chainId: string | null;
+  headSeq: number;
+  headHash: string | null;
 }
 
 /** A freshly issued agent key: shown once, never fetched again. */
