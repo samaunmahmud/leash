@@ -45,7 +45,7 @@ export function ReasonCard({ entry }: { entry: LedgerEntry }) {
       {lead && (
         <section className={`rc-lead out-${decision.outcome}`} aria-label="Main reason">
           <p className="label">{decision.outcome === "BLOCK" ? "Why it was blocked" : "Why it needs you"} · {LANE_WORD[laneOf(lead.code)]}</p>
-          <h4>{REASON_TITLE[lead.code] ?? lead.code}</h4>
+          <h3>{REASON_TITLE[lead.code] ?? lead.code}</h3>
           <p>{lead.message}</p>
           {lead.evidence && (
             <blockquote className="rc-evidence">

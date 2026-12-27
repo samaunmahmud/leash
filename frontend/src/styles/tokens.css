@@ -35,8 +35,8 @@
   --paypal-soft: color-mix(in srgb, var(--paypal) 10%, transparent);
 
   /* Outcomes */
-  --pos: #12813f;
-  --warn: #a15c00;
+  --pos: #0f7337;
+  --warn: #8f5100;
   --neg: #c4231b;
   --pos-soft: color-mix(in srgb, var(--pos) 10%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 11%, transparent);

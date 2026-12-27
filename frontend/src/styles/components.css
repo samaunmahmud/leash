@@ -68,7 +68,7 @@
 .rc-promise { margin-top: -6px; }
 
 .rc-lead { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r); background: color-mix(in srgb, var(--tone) 7%, var(--panel)); border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line)); border-left: 3px solid var(--tone); }
-.rc-lead h4 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--tone); }
+.rc-lead h3 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--tone); }
 .rc-lead p { font-size: 13.5px; color: var(--text-2); }
 .rc-evidence { margin: 4px 0 0; padding: 10px 12px; display: grid; gap: 5px; border-radius: var(--r-sm); background: var(--panel); border: 1px dashed color-mix(in srgb, var(--tone) 45%, var(--line)); }
 .rc-evidence-text { font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }

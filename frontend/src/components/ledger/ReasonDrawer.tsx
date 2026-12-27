@@ -30,7 +30,7 @@ export function ReasonDrawer({ entry, agent, onClose, children }: {
   return (
     <div className="drawer-wrap" role="presentation">
       <button type="button" className="drawer-backdrop" aria-label="Close" tabIndex={-1} onClick={onClose} />
-      <aside className={`drawer out-${entry.decision.outcome}`} role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div className={`drawer out-${entry.decision.outcome}`} role="dialog" aria-modal="true" aria-labelledby="drawer-title">
         <header className="drawer-head">
           <div className="drawer-title">
             <p className="xs dim"><i className={`id-mark id-${agent?.kind ?? "other"}`} />{agent?.name ?? r.agentId} · <span className="num">{dateTimeUk(r.requestedAt)}</span></p>
@@ -45,7 +45,7 @@ export function ReasonDrawer({ entry, agent, onClose, children }: {
           <ReasonCard entry={entry} />
           {children}
         </div>
-      </aside>
+      </div>
     </div>
   );
 }
