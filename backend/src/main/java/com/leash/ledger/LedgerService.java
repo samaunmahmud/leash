@@ -1,6 +1,7 @@
 package com.leash.ledger;
 
 import com.leash.api.NotFoundException;
+import com.leash.audit.AuditService;
 import com.leash.config.PolicyConfig;
 import com.leash.policy.Mandate;
 import com.leash.policy.Periods;
@@ -21,9 +22,11 @@ public class LedgerService {
     private final LedgerRepository repo;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final AuditService audit;
 
-    public LedgerService(LedgerRepository repo, ApplicationEventPublisher events, Clock clock) {
+    public LedgerService(LedgerRepository repo, ApplicationEventPublisher events, Clock clock, AuditService audit) {
         this.repo = repo;
+        this.audit = audit;
         this.events = events;
         this.clock = clock;
     }
@@ -57,26 +60,34 @@ public class LedgerService {
         return repo.list(agentId, Math.max(1, Math.min(limit, 500)));
     }
 
-    /** Writes a new entry (and its tug, for TUG outcomes) in one transaction, then announces it. */
+    /**
+     * Writes a new entry (and its tug, for TUG outcomes) and the receipt for the decision in one transaction, then
+     * announces it. {@code m} and {@code spend} are what the decision was made from: the receipt records both.
+     */
     @Transactional
-    public LedgerEntry create(LedgerEntry e, LedgerRepository.Tug tug) {
+    public LedgerEntry create(LedgerEntry e, LedgerRepository.Tug tug, Mandate m, SpendSnapshot spend) {
         repo.insert(e);
         if (tug != null) repo.insertTug(tug);
+        audit.decided(e, m, spend);
         LedgerEntry saved = get(e.id());
         events.publishEvent(new LedgerEvent(LedgerEvent.CREATED, saved));
         return saved;
     }
 
+    @Transactional
     public LedgerEntry update(LedgerEntry e) {
         repo.update(e);
+        audit.settled(e);
         LedgerEntry saved = get(e.id());
         events.publishEvent(new LedgerEvent(LedgerEvent.UPDATED, saved));
         return saved;
     }
 
     /** Conditional update (see {@link LedgerRepository#updateIfStatus}); announces only when it applied. */
+    @Transactional
     public java.util.Optional<LedgerEntry> updateIf(LedgerEntry e, EntryStatus expected) {
         if (!repo.updateIfStatus(e, expected)) return java.util.Optional.empty();
+        audit.settled(e);
         LedgerEntry saved = get(e.id());
         events.publishEvent(new LedgerEvent(LedgerEvent.UPDATED, saved));
         return java.util.Optional.of(saved);

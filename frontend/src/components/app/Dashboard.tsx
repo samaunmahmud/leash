@@ -2,7 +2,8 @@ import { lazy, Suspense, useState } from "react";
 import type { Tab } from "../../hooks/useRoute";
 import { tabHref } from "../../hooks/useRoute";
 import { useLeashData } from "../../hooks/useLeashData";
-import { resetDemo, runDemo } from "../../api";
+import { resetDemo } from "../../api";
+import { startDemo } from "../../lib/demo";
 import { LeashCards } from "./LeashCards";
 import { TugList } from "./TugList";
 // AG Grid is the biggest dependency by far: load it only when the ledger tab opens.
@@ -11,9 +12,10 @@ import { NewLeash } from "./NewLeash";
 import { WalletCard } from "./WalletCard";
 import { ChangeList, WalkReports } from "./WalkReports";
 import { OwnerUnlock } from "./OwnerUnlock";
+import { ProofTab } from "./ProofTab";
 import type { Health } from "../../types";
 
-const TAB_LABEL: Record<Tab, string> = { leashes: "Leashes", tugs: "Tugs", ledger: "Ledger", report: "Walk report", new: "New leash" };
+const TAB_LABEL: Record<Tab, string> = { leashes: "Leashes", tugs: "Tugs", ledger: "Ledger", report: "Walk report", proof: "Proof", new: "New leash" };
 
 /** The signed-in view: leashes, tugs waiting for you, the ledger, and the mandate composer. Live over SSE. */
 export function Dashboard({ tab, health }: { tab: Tab; health: Health | null }) {
@@ -21,15 +23,16 @@ export function Dashboard({ tab, health }: { tab: Tab; health: Health | null }) 
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoMsg, setDemoMsg] = useState<string | null>(null);
 
-  const demo = (fn: () => Promise<unknown>, msg: string) => () => {
+  const demo = (fn: () => Promise<string>) => () => {
     setDemoBusy(true);
     setDemoMsg(null);
     fn()
-      .then(() => { setDemoMsg(msg); data.refresh(); })
+      .then((msg) => { setDemoMsg(msg); data.refresh(); })
       .catch((e: Error) => setDemoMsg(e.message))
       .finally(() => setDemoBusy(false));
   };
 
+  const changed = data.leashes.filter((l) => l.proof?.state === "CHANGED");
   const counts: Partial<Record<Tab, number>> = { tugs: data.tugs.length };
 
   return (
@@ -44,15 +47,24 @@ export function Dashboard({ tab, health }: { tab: Tab; health: Health | null }) 
         </div>
         <div className="app-actions">
           <OwnerUnlock health={health} />
-          <button type="button" className="btn" disabled={demoBusy} onClick={demo(resetDemo, "Demo reset.")}>
+          <button type="button" className="btn" disabled={demoBusy} onClick={demo(() => resetDemo().then(() => "Demo reset."))}>
             {health?.publicDemo ? "Reset demo" : "Reset"}
           </button>
           <button type="button" className="btn btn-primary" disabled={demoBusy}
-                  onClick={demo(runDemo, "Larder bot is shopping. Watch the ledger.")}>Run demo</button>
+                  onClick={demo(startDemo)}>Run demo</button>
         </div>
       </div>
       {demoMsg && <p className="notice ok app-msg" role="status">{demoMsg}</p>}
       {data.error && <p className="notice" role="alert">Couldn't reach the API: {data.error}</p>}
+
+      {changed.length > 0 && tab !== "leashes" && (
+        <p className="notice app-msg">
+          <span>
+            {changed.map((l) => l.agent.name).join(" and ")}: the rules changed since they were signed, so every purchase asks you.{" "}
+            <a href={tabHref("leashes")}>Sign the new rules</a>
+          </span>
+        </p>
+      )}
 
       <nav className="tabs" aria-label="Dashboard">
         {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
@@ -64,6 +76,8 @@ export function Dashboard({ tab, health }: { tab: Tab; health: Health | null }) 
       </nav>
 
       <section className="tab-panel" aria-label={TAB_LABEL[tab]}>
+        {/* The cards below start at h3; this keeps the outline whole for screen readers. */}
+        <h2 className="sr-only">{TAB_LABEL[tab]}</h2>
         {!data.loaded ? (
           <p className="empty">Loading…</p>
         ) : tab === "leashes" ? (
@@ -93,8 +107,10 @@ export function Dashboard({ tab, health }: { tab: Tab; health: Health | null }) 
           </div>
         ) : tab === "report" ? (
           <WalkReports ledger={data.ledger} leashes={data.leashes} onChanged={data.refresh} />
+        ) : tab === "proof" ? (
+          <ProofTab leashes={data.leashes} ledger={data.ledger} />
         ) : (
-          <NewLeash onCreated={data.refresh} />
+          <NewLeash onCreated={(message) => { setDemoMsg(message); data.refresh(); }} />
         )}
       </section>
     </main>

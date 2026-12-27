@@ -1,12 +1,16 @@
 import { useState } from "react";
 import type { LeashCard, TugView } from "../../types";
-import { approveTug, denyTug } from "../../api";
+import { answerTug, fetchReceipts } from "../../api";
 import { money } from "../../lib/format";
+import { ownerKey } from "../../proof/keys";
+import { signAnswer } from "../../proof/sign";
+import { useOwnerKeyId } from "../../hooks/useOwnerKey";
 import { reasonLabel, riskFirst, timeUk } from "../../lib/status";
 
 /** Purchases waiting for the human. Approve pays through PayPal; deny frees the length straight away. */
 export function TugList({ tugs, leashes, onChanged }: { tugs: TugView[]; leashes: LeashCard[]; onChanged: () => void }) {
   const [done, setDone] = useState<TugView | null>(null);
+  const ownKeyId = useOwnerKeyId(leashes);
   if (tugs.length === 0) {
     return (
       <>
@@ -18,13 +22,13 @@ export function TugList({ tugs, leashes, onChanged }: { tugs: TugView[]; leashes
       </>
     );
   }
-  const agentName = (id: string) => leashes.find((l) => l.agent.id === id)?.agent;
+  const leashOf = (id: string) => leashes.find((l) => l.agent.id === id);
   return (
     <>
       {done && <Answered view={done} />}
       <ul className="tug-list">
         {tugs.map((t) => (
-          <TugItem key={t.tug.id} view={t} agent={agentName(t.entry.request.agentId)}
+          <TugItem key={t.tug.id} view={t} leash={leashOf(t.entry.request.agentId)} ownKeyId={ownKeyId}
                    onAnswered={(v) => { setDone(v); onChanged(); }} />
         ))}
       </ul>
@@ -32,20 +36,30 @@ export function TugList({ tugs, leashes, onChanged }: { tugs: TugView[]; leashes
   );
 }
 
-function TugItem({ view, agent, onAnswered }: {
+function TugItem({ view, leash, ownKeyId, onAnswered }: {
   view: TugView;
-  agent?: { name: string; kind: string };
+  leash?: LeashCard;
+  ownKeyId: string | null;
   onAnswered: (v: TugView) => void;
 }) {
   const { entry, tug } = view;
   const r = entry.request;
+  const agent = leash?.agent;
+  // The server only takes an answer signed by the key that signed the leash.
+  const signs = ownKeyId !== null && leash?.proof?.keyId === ownKeyId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const answer = (fn: (id: string) => Promise<TugView>) => {
+  const send = async (answer: "APPROVED" | "DENIED") => {
+    const key = signs ? await ownerKey() : null;
+    const receipts = key ? await fetchReceipts(entry.request.id) : [];
+    // No receipt at all means the purchase is older than receipts are; the answer is still worth having.
+    return answerTug(tug.id, answer, key && receipts.length ? await signAnswer(entry, receipts, key, answer) : null);
+  };
+  const answer = (which: "APPROVED" | "DENIED") => {
     setBusy(true);
     setError(null);
-    fn(tug.id)
+    send(which)
       .then(onAnswered)
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
@@ -65,8 +79,8 @@ function TugItem({ view, agent, onAnswered }: {
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
       <div className="tug-actions">
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => answer(approveTug)}>Approve</button>
-        <button type="button" className="btn" disabled={busy} onClick={() => answer(denyTug)}>Deny</button>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => answer("APPROVED")}>{signs ? "Sign and approve" : "Approve"}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => answer("DENIED")}>{signs ? "Sign and deny" : "Deny"}</button>
       </div>
     </li>
   );

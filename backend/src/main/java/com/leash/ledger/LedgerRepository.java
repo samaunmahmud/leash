@@ -31,8 +31,10 @@ public class LedgerRepository {
     public record Tug(String id, String entryId, String status, Instant createdAt, Instant resolvedAt) {}
 
     private final JdbcClient jdbc;
+    private final com.leash.audit.AuditRepository receipts;
 
-    public LedgerRepository(JdbcClient jdbc) {
+    public LedgerRepository(JdbcClient jdbc, com.leash.audit.AuditRepository receipts) {
+        this.receipts = receipts;
         this.jdbc = jdbc;
     }
 
@@ -173,11 +175,12 @@ public class LedgerRepository {
         jdbc.sql("DELETE FROM webhook_events").update();
         jdbc.sql("DELETE FROM tugs").update();
         jdbc.sql("DELETE FROM ledger_entries").update();
+        receipts.deleteForAgents(jdbc.sql("SELECT id FROM agents").query(String.class).list());
     }
 
     /**
      * Wipes these agents' ledger only (the demo reset): their entries, tugs, leash changes and dismissals, and the
-     * webhook log rows about their entries. Everyone else's history stays.
+     * webhook log rows about their entries. Their receipt chains go too. Everyone else's history stays.
      */
     public void deleteForAgents(java.util.Collection<String> agentIds) {
         if (agentIds.isEmpty()) return;
@@ -189,6 +192,7 @@ public class LedgerRepository {
         jdbc.sql("DELETE FROM tugs WHERE entry_id IN (SELECT id FROM ledger_entries WHERE agent_id IN (:ids))")
                 .param("ids", ids).update();
         jdbc.sql("DELETE FROM ledger_entries WHERE agent_id IN (:ids)").param("ids", ids).update();
+        receipts.deleteForAgents(ids);
     }
 
     // ── Mapping ─────────────────────────────────────────────────────────────────────────────────────────────

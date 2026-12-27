@@ -6,7 +6,7 @@ export const FORCES: Record<string, Outcome> = {
   AGENT_REVOKED: "BLOCK", MANDATE_INACTIVE: "BLOCK", WRONG_MANDATE: "BLOCK", CURRENCY_MISMATCH: "BLOCK",
   INVALID_AMOUNT: "BLOCK", MERCHANT_BLOCKED: "BLOCK", MERCHANT_NOT_ALLOWED: "BLOCK", CATEGORY_BLOCKED: "BLOCK",
   CATEGORY_NOT_ALLOWED: "BLOCK", OVER_PURCHASE_MAX: "BLOCK", OVER_LENGTH: "BLOCK", VELOCITY_LIMIT: "BLOCK",
-  OVER_SLACK: "TUG", QUIET_HOURS: "TUG",
+  OVER_SLACK: "TUG", QUIET_HOURS: "TUG", MANDATE_CHANGED: "TUG",
   PROMPT_INJECTION: "BLOCK", LOOKALIKE_MERCHANT: "BLOCK", TASK_MISMATCH: "TUG", PRICE_SPIKE: "TUG",
   DUPLICATE_REQUEST: "TUG", AI_RISK_HIGH: "BLOCK", AI_RISK_MEDIUM: "TUG",
 };
@@ -60,7 +60,7 @@ export function decisionChain(e: LedgerEntry): Chain {
 const RANK = ["PROMPT_INJECTION", "LOOKALIKE_MERCHANT", "AI_RISK_HIGH", "AGENT_REVOKED", "MANDATE_INACTIVE",
   "MERCHANT_BLOCKED", "CATEGORY_BLOCKED", "MERCHANT_NOT_ALLOWED", "CATEGORY_NOT_ALLOWED", "OVER_PURCHASE_MAX",
   "OVER_LENGTH", "VELOCITY_LIMIT", "WRONG_MANDATE", "CURRENCY_MISMATCH", "INVALID_AMOUNT", "TASK_MISMATCH",
-  "AI_RISK_MEDIUM", "PRICE_SPIKE", "DUPLICATE_REQUEST", "OVER_SLACK", "QUIET_HOURS"];
+  "AI_RISK_MEDIUM", "PRICE_SPIKE", "DUPLICATE_REQUEST", "MANDATE_CHANGED", "OVER_SLACK", "QUIET_HOURS"];
 export function rankReasons(rs: Reason[]): Reason[] {
   const rank = (c: string) => (RANK.indexOf(c) < 0 ? RANK.length : RANK.indexOf(c));
   return [...rs].sort((a, b) => SEVERITY[FORCES[b.code] ?? "APPROVE"] - SEVERITY[FORCES[a.code] ?? "APPROVE"] || rank(a.code) - rank(b.code));
@@ -75,7 +75,7 @@ export const REASON_TITLE: Record<string, string> = {
   CATEGORY_NOT_ALLOWED: "Category not on the list", OVER_PURCHASE_MAX: "Over the per-purchase cap",
   OVER_LENGTH: "Over the length", VELOCITY_LIMIT: "Too many purchases this hour", OVER_SLACK: "Over the slack",
   QUIET_HOURS: "Quiet hours", TASK_MISMATCH: "Doesn't fit the task", PRICE_SPIKE: "Price spike",
-  DUPLICATE_REQUEST: "Looks like a duplicate",
+  DUPLICATE_REQUEST: "Looks like a duplicate", MANDATE_CHANGED: "Rules changed since you signed",
 };
 
 /** The card's one-line summary. */

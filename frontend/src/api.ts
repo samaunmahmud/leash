@@ -11,8 +11,11 @@ import type {
   AgentKey,
   LeashChange,
   WalkReport,
+  ProofStatus,
 } from "./types";
 import { SAMPLE_LEDGER } from "./lib/sample";
+import type { Bundle, BundleEntry } from "./proof/proofs";
+import type { AnswerSignature, MandateSignature } from "./proof/sign";
 import { ownerPassphrase, setOwnerPassphrase } from "./lib/owner";
 
 // Every call to the backend lives here, so components never build URLs themselves.
@@ -113,10 +116,17 @@ export const updateMandate = (agentId: string, mandate: MandateInput) =>
 export const issueAgentKey = (agentId: string) => post<AgentKey>(`/api/leashes/${encodeURIComponent(agentId)}/key`);
 export const parseMandate = (text: string) => post<ParsedMandate>("/api/mandates/parse", { text });
 
+// ── Signed mandates ──
+export const fetchLeash = (agentId: string) => get<LeashCard>(`/api/leashes/${encodeURIComponent(agentId)}`);
+export const sendSignature = (agentId: string, s: MandateSignature) =>
+  post<ProofStatus>(`/api/leashes/${encodeURIComponent(agentId)}/signature`, s);
+export const fetchProof = (agentId: string) => get<Bundle>(`/api/leashes/${encodeURIComponent(agentId)}/proof`);
+export const fetchReceipts = (entryId: string) => get<BundleEntry[]>(`/api/ledger/${encodeURIComponent(entryId)}/receipts`);
+
 // ── Tugs ──
 export const fetchTugs = () => get<TugView[]>("/api/tugs");
-export const approveTug = (id: string) => post<TugView>(`/api/tugs/${encodeURIComponent(id)}/approve`);
-export const denyTug = (id: string) => post<TugView>(`/api/tugs/${encodeURIComponent(id)}/deny`);
+export const answerTug = (id: string, answer: "APPROVED" | "DENIED", signature: AnswerSignature | null) =>
+  post<TugView>(`/api/tugs/${encodeURIComponent(id)}/${answer === "APPROVED" ? "approve" : "deny"}`, signature ?? {});
 
 // ── Ledger ──
 export const fetchLedger = (agentId?: string) =>
@@ -133,7 +143,7 @@ export const dismissSuggestion = (agentId: string, toMinor: number) =>
   post<void>(`/api/leashes/${encodeURIComponent(agentId)}/suggestion/dismiss`, { toMinor });
 
 // ── Demo ──
-export const runDemo = () => post<unknown>("/api/demo/run?paceMs=1800&reset=true");
+export const runDemo = (reset: boolean) => post<unknown>(`/api/demo/run?paceMs=1800&reset=${reset}`);
 export const resetDemo = () => post<void>("/api/demo/reset");
 
 // ── Saved PayPal (pay while you're away) ──

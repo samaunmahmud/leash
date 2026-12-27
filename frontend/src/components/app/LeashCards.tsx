@@ -4,22 +4,25 @@ import { money, usedPercent } from "../../lib/format";
 import { hhmm, PERIOD_WORD, titleCase } from "../../lib/status";
 import { issueAgentKey, releash, snapBack } from "../../api";
 import { claudeDesktopConfig } from "../../lib/mcpConfig";
+import { useOwnerKeyId } from "../../hooks/useOwnerKey";
+import { SignRules } from "./SignRules";
 
 /** One card per leash: how much of the length is used, the rules, and the snap-back switch. */
 export function LeashCards({ leashes, onChanged }: { leashes: LeashCard[]; onChanged: () => void }) {
+  const ownKeyId = useOwnerKeyId(leashes);
   if (leashes.length === 0) {
     return <p className="empty">No leashes yet. Write one in plain English under <a href="#/app/new">New leash</a>.</p>;
   }
   return (
     <div className="leash-grid">
       {leashes.map((l) => (
-        <LeashCardView key={l.agent.id} leash={l} onChanged={onChanged} />
+        <LeashCardView key={l.agent.id} leash={l} ownKeyId={ownKeyId} onChanged={onChanged} />
       ))}
     </div>
   );
 }
 
-function LeashCardView({ leash, onChanged }: { leash: LeashCard; onChanged: () => void }) {
+function LeashCardView({ leash, ownKeyId, onChanged }: { leash: LeashCard; ownKeyId: string | null; onChanged: () => void }) {
   const { agent, mandate: m, usage } = leash;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +85,7 @@ function LeashCardView({ leash, onChanged }: { leash: LeashCard; onChanged: () =
           </ul>
         )}
         {leash.sourceText && <p className="source-text">“{leash.sourceText}”</p>}
+        <SignRules leash={leash} ownKeyId={ownKeyId} onChanged={onChanged} />
         {error && <p className="form-error" role="alert">{error}</p>}
         {key && <KeyPanel k={key} onClose={() => { setKey(null); onChanged(); }} />}
       </div>

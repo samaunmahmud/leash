@@ -1,5 +1,6 @@
 package com.leash.purchase;
 
+import com.leash.audit.AuditService;
 import com.leash.ledger.EntryStatus;
 import com.leash.ledger.LedgerEntry;
 import com.leash.ledger.LedgerRepository;
@@ -9,6 +10,8 @@ import com.leash.policy.Decision;
 import com.leash.policy.Outcome;
 import com.leash.policy.PolicyEngine;
 import com.leash.policy.PurchaseRequest;
+import com.leash.policy.Reason;
+import com.leash.policy.RuleCode;
 import com.leash.policy.SpendSnapshot;
 import com.leash.risk.RiskChecker;
 import com.leash.risk.RiskContext;
@@ -27,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Order matters and is the product's promise:
  * <ol>
  *   <li>The deterministic engine decides from the mandate and the ledger.</li>
+ *   <li>If the owner signed the leash and the rules have changed since, an approval becomes a tug.</li>
  *   <li>Risk checks may only escalate that decision (APPROVE → TUG → BLOCK), never relax it.</li>
  *   <li>Exactly one ledger entry is written per request, blocked ones included.</li>
  *   <li>Only then is money touched, and only for APPROVE.</li>
@@ -42,6 +46,7 @@ public class PurchaseService {
     private final LedgerRepository repo;
     private final PaymentService payments;
     private final PageSource pages;
+    private final AuditService audit;
 
     /**
      * One lock per agent: two requests from the same agent are decided one after the other, so they can't both see
@@ -50,7 +55,8 @@ public class PurchaseService {
     private final ConcurrentHashMap<String, Object> agentLocks = new ConcurrentHashMap<>();
 
     public PurchaseService(MandateService leashes, PolicyEngine engine, RiskChecker risk, LedgerService ledger,
-                           LedgerRepository repo, PaymentService payments, PageSource pages) {
+                           LedgerRepository repo, PaymentService payments, PageSource pages,
+                           AuditService audit) {
         this.leashes = leashes;
         this.engine = engine;
         this.risk = risk;
@@ -58,6 +64,7 @@ public class PurchaseService {
         this.repo = repo;
         this.payments = payments;
         this.pages = pages;
+        this.audit = audit;
     }
 
     public PurchaseResult request(PurchaseCommand cmd) {
@@ -88,6 +95,10 @@ public class PurchaseService {
             // A revoked agent gets nothing else looked at, not even risk checks.
             String riskExplanation = null;
             if (!leash.agent().revoked()) {
+                if (audit.state(leash.mandate()) == AuditService.SignatureState.CHANGED) {
+                    decision = decision.escalate(List.of(new Reason(RuleCode.MANDATE_CHANGED,
+                            "These rules aren't the ones you signed, so nothing is paid without you until you sign them again.")));
+                }
                 var ctx = new RiskContext(r, pages.textFor(r.sourceUrl(), cmd.pageText()), leash.mandate(),
                         history(cmd.agentId(), now));
                 var assessment = risk.assessWithExplanation(ctx);
@@ -106,7 +117,8 @@ public class PurchaseService {
                     ? new LedgerRepository.Tug("tug-" + requestId, requestId, "PENDING", now, null)
                     : null;
             entry = ledger.create(
-                    new LedgerEntry(requestId, r, decision, riskExplanation, status, null, null, null, null, null, null, now, now), tug);
+                    new LedgerEntry(requestId, r, decision, riskExplanation, status, null, null, null, null, null, null, now, now), tug,
+                    leash.mandate(), spend);
         }
 
         if (entry.decision().outcome() == Outcome.APPROVE) {

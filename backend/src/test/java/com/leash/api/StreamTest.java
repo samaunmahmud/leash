@@ -29,6 +29,13 @@ class StreamTest {
     @Autowired StreamController stream;
     @Autowired LedgerRepository repo;
     @Autowired MandateService leashes;
+    @Autowired com.leash.MutableClock clock;
+
+    /** The app is shared with other test classes, and one of them moves the clock by weeks. */
+    @org.junit.jupiter.api.BeforeEach
+    void resetClock() {
+        clock.reset();
+    }
 
     @Test
     void pushesLedgerAndLeashEvents() throws Exception {

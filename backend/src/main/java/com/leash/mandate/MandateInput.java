@@ -2,6 +2,7 @@ package com.leash.mandate;
 
 import com.leash.policy.Mandate;
 import com.leash.policy.Period;
+import com.leash.proof.Canon;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -23,9 +24,9 @@ public record MandateInput(
         @NotBlank @Size(max = 120) String name,
         @NotBlank @Pattern(regexp = "[A-Za-z]{3}", message = "must be a 3-letter ISO currency") String currency,
         @NotNull Period period,
-        @Positive long periodLimitMinor,
-        @PositiveOrZero long autoApproveUpToMinor,
-        @PositiveOrZero long perPurchaseMaxMinor,
+        @Positive @Max(Canon.MAX_INT) long periodLimitMinor,
+        @PositiveOrZero @Max(Canon.MAX_INT) long autoApproveUpToMinor,
+        @PositiveOrZero @Max(Canon.MAX_INT) long perPurchaseMaxMinor,
         Set<@Size(max = 80) String> allowedMerchants,
         Set<@Size(max = 80) String> blockedMerchants,
         Set<@Size(max = 80) String> allowedCategories,

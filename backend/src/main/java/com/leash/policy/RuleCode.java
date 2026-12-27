@@ -19,6 +19,8 @@ public enum RuleCode {
     // Soft rules: ask the human
     OVER_SLACK(Outcome.TUG),
     QUIET_HOURS(Outcome.TUG),
+    /** The owner signed this leash, and the rules now in force aren't the ones they signed. */
+    MANDATE_CHANGED(Outcome.TUG),
 
     // Raised by risk checkers (escalation only)
     PROMPT_INJECTION(Outcome.BLOCK),

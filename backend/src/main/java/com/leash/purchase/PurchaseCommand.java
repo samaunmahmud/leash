@@ -1,5 +1,8 @@
 package com.leash.purchase;
 
+import com.leash.proof.Canon;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -20,7 +23,8 @@ public record PurchaseCommand(
         @NotBlank @Size(max = 120) String merchant,
         @NotBlank @Size(max = 80) String category,
         @NotBlank @Size(max = 500) String description,
-        long amountMinor,
+        // The range a browser can hold exactly, so receipts mean the same number everywhere.
+        @Min(-Canon.MAX_INT) @Max(Canon.MAX_INT) long amountMinor,
         @NotBlank @Pattern(regexp = "[A-Za-z]{3}", message = "must be a 3-letter ISO currency") String currency,
         @Size(max = 500) String task,
         @Size(max = 500) String reason,
